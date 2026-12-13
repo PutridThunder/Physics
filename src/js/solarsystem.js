@@ -30,18 +30,20 @@ orbit.maxPolarAngle = Math.PI / 1.9;
 
 // Zoom limits
 orbit.minDistance = 3;
-orbit.maxDistance = 150;
+orbit.maxDistance = 250;
 
 orbit.update();
 
 // scene items
 
 // grid
-const gridHelper = new THREE.GridHelper(500, 25, 'green', 'green');
 
+const planeGeometry = new THREE.PlaneGeometry(500,500,100,100)
+const planeMaterial = new THREE.MeshBasicMaterial({color:'green', wireframe: true})
+const GravityPlane = new THREE.Mesh(planeGeometry,planeMaterial)
 
 // Sun
-const SunGeometry = new THREE.SphereGeometry(4, 10,10);
+const SunGeometry = new THREE.SphereGeometry(5, 10,10);
 const SunMaterial = new THREE.MeshBasicMaterial({color: 'yellow'});
 const Sun = new THREE.Mesh(SunGeometry, SunMaterial);
 
@@ -101,10 +103,6 @@ const Neptune = new THREE.Mesh(NeptuneGeometry, NeptuneMaterial);
 
 const NeptuneOrigin = new THREE.Object3D();
 
-// plane
-// const planeGeometry = new THREE.PlaneGeometry(100,100);
-// const planeMaterial = new THREE.MeshBasicMaterial({color: 'white'});
-// const plane = new THREE.Mesh(planeGeometry, planeMaterial);
 
 // lighting
 const pointlight = new THREE.PointLight(0xFFFFFF, 10000, 300);
@@ -113,7 +111,9 @@ const pointlight = new THREE.PointLight(0xFFFFFF, 10000, 300);
 scene.add(pointlight)
 
 // add objects
-// scene.add(plane);
+
+// grid
+scene.add(GravityPlane)
 
 // sun and planets
 scene.add(Sun);
@@ -137,37 +137,77 @@ UranusOrigin.add(Uranus)
 NeptuneOrigin.add(Neptune)
 
 
-// add helpers
-scene.add(gridHelper);
 
 // rotate and translate objects
+
+// grid
+GravityPlane.rotateX(-Math.PI / 2)
 
 // sun translation
 Sun.translateY(1);
 
 // planets
-Mercury.position.x = 10;
-
-Venus.position.x = 15;
-
-Earth.position.x = 20;
-
-Mars.position.x = 25;
-
-Jupiter.position.x = 50;
-
-Saturn.position.x = 80;
-
-Uranus.position.x = 100;
-
-Neptune.position.x = 120;
-
-// plane translation
-// plane.rotation.x = -Math.PI / 2;
-// plane.position.y = -10;
-
+Mercury.position.x = 15;
+Venus.position.x = 20;
+Earth.position.x = 30;
+Mars.position.x = 40;
+Jupiter.position.x = 80;
+Saturn.position.x = 120;
+Uranus.position.x = 150;
+Neptune.position.x = 170;
 
 // scene animations
+
+// gravity sources
+const gravitySources = [
+    { body: Sun, strength: 60 },
+    { body: Mercury, strength: 5 },
+    { body: Venus, strength: 10 },
+    { body: Earth, strength: 20 },
+    { body: Mars, strength: 10 },
+    { body: Jupiter, strength: 70 },
+    { body: Saturn, strength: 70 },
+    { body: Uranus, strength: 20 },
+    { body: Neptune, strength: 20 }
+];
+
+// original gravity plane vertex positions
+const vertices = planeGeometry.attributes.position;
+const originalPositions = [];
+
+for (let i = 0; i < vertices.count; i++) {
+    originalPositions.push({
+        x: vertices.getX(i),
+        y: vertices.getY(i),
+        z: vertices.getZ(i)
+    });
+}
+
+function updateGravity(){
+    for(let i = 0; i < vertices.count; i ++){
+        const origional = originalPositions[i];
+
+        let displacement = 0;
+
+        for(const source of gravitySources){
+            const planetaryBodyPosition = new THREE.Vector3();
+            source.body.getWorldPosition(planetaryBodyPosition);
+            
+            const dx = origional.x - planetaryBodyPosition.x;
+            const dy = origional.y + planetaryBodyPosition.z;
+            const distanceSquared = (dx **2) + (dy **2);
+
+            displacement -= source.strength / Math.sqrt(distanceSquared + 25)
+        }
+
+        vertices.setXYZ(i, origional.x, origional.y, origional.z + displacement);
+    }
+    vertices.needsUpdate = true;
+
+    planeGeometry.computeVertexNormals();
+}
+
+
 function animate(){
     orbit.update();
     Sun.rotateY(0.004);
@@ -180,6 +220,8 @@ function animate(){
     SaturnOrigin.rotateY(0.006)
     UranusOrigin.rotateY(0.004)
     NeptuneOrigin.rotateY(0.003)
+
+    updateGravity();
 
     renderer.render(scene, camera);
 }
